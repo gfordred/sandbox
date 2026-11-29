@@ -61,6 +61,22 @@ tbody tr.click{cursor:pointer}tbody tr.click:hover{background:#151a24}
 .lst li{display:flex;justify-content:space-between;gap:8px;padding:3px 0;border-bottom:1px dotted var(--line);break-inside:avoid}
 .legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--mute);margin:6px 0}
 .legend span{display:inline-flex;gap:6px;align-items:center}
+.story{background:var(--bg2);border:1px solid var(--line);border-radius:16px;padding:18px clamp(14px,2vw,24px);margin:6px 0 26px}
+.stxt{font:600 clamp(18px,2.2vw,24px)/1.35 Inter,sans-serif;max-width:none;min-height:3.9em;margin:14px 0}
+.stxt b{font-weight:800}
+.g2s{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:24px;align-items:start}
+.gridwrap{position:relative;width:100%}.gridwrap canvas{display:block;width:100%}
+.sdots{display:flex;gap:6px}.sdots button{width:34px;height:34px;border-radius:50%;border:1px solid var(--line);background:#161b23;color:var(--mute);font:600 13px Inter,sans-serif;cursor:pointer}
+.sdots button[aria-current=true]{background:var(--acc);color:#111;border-color:var(--acc)}
+.wb{margin:0 0 12px;transition:opacity .5s}.wb.off{opacity:0;height:0;margin:0;overflow:hidden}
+.wb .l{display:flex;justify-content:space-between;font-size:14px;color:var(--mute)}.wb .l b{color:var(--ink);font-size:18px;font-variant-numeric:tabular-nums}
+.wb .t{height:22px;background:#0b0e13;border-radius:6px;overflow:hidden;margin-top:4px}.wb .f{height:100%;border-radius:6px;transition:width .9s cubic-bezier(.2,.8,.2,1)}
+.share{border-top:1px solid var(--line);padding-top:12px;margin-top:4px;transition:opacity .5s}.share.off{opacity:0}
+.share .r{display:grid;grid-template-columns:7.5em minmax(0,1fr) 3.6em;gap:10px;align-items:center;font-size:14px;margin:8px 0}
+.share .t{height:14px;background:#0b0e13;border-radius:4px;overflow:hidden}.share .f{height:100%;transition:width .9s}
+.share .r b{text-align:right;font-variant-numeric:tabular-nums}
+@media(max-width:820px){.g2s{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){.wb .f,.share .f{transition:none}}
 #ingest{display:none}textarea{width:100%;min-height:120px;background:#0f1319;color:var(--ink);border:1px solid var(--line);border-radius:10px;font:13px ui-monospace,monospace}
 .btn{font:600 15px Inter,sans-serif;background:var(--acc);color:#111;border:0;border-radius:10px;padding:11px 16px;min-height:44px;cursor:pointer}
 a{color:var(--both)}
@@ -97,12 +113,24 @@ a{color:var(--both)}
     <div class="mute small" id="sub">Loading daily prices…</div>
     <h1 id="headline">Ten days out of thousands decide most of what equities pay you.</h1>
     <div class="kpis" id="kpis"></div>
+    <div class="story" id="story">
+      <div class="row" style="justify-content:space-between;gap:12px">
+        <div class="sdots" id="sDots" role="tablist" aria-label="Explainer steps"></div>
+        <div class="row"><button class="chip" id="sPrev" aria-label="Previous step">Back</button><button class="btn" id="sNext">Next</button></div>
+      </div>
+      <p class="stxt" id="sTxt" aria-live="polite"></p>
+      <div class="g2s">
+        <div><div class="gridwrap"><canvas id="cGrid" aria-label="Every weekday of the period, one row per year"></canvas></div>
+          <div class="legend" id="gLeg"></div></div>
+        <div><div id="sBars"></div><div id="sShare"></div></div>
+      </div>
+    </div>
     <div class="legend">
       <span><i class="sw" style="background:var(--hold)"></i>Stayed invested</span>
       <span><i class="sw" style="background:var(--best)"></i>Missed the best days</span>
       <span><i class="sw" style="background:var(--worst)"></i>Avoided the worst days</span>
       <span><i class="sw" style="background:var(--both)"></i>Missed both</span>
-      <span>Growth of $100, log scale, price index (no dividends)</span>
+      <span id="legNote">Growth of 100, log scale, price index (no dividends)</span>
     </div>
     <div class="fig" id="fMain"><svg id="sMain" role="img" aria-label="Growth of 100 dollars under four scenarios"></svg></div>
   </div>
@@ -252,7 +280,8 @@ const yr=d=>new Date(d*MS).getUTCFullYear();
 const mon=d=>{const t=new Date(d*MS);return t.getUTCFullYear()*12+t.getUTCMonth()};
 const pct=(x,dp=1)=>(x>=0?'+':'−')+Math.abs(x*100).toFixed(dp)+'%';
 const pc=(x,dp=1)=>(x<0?'−':'')+Math.abs(x*100).toFixed(dp)+'%';
-const usd=v=>v>=1e6?'$'+(v/1e6).toFixed(2)+'M':'$'+Math.round(v).toLocaleString('en-US');
+const SYMS={USD:'$',GBP:'£',EUR:'€',JPY:'¥',HKD:'HK$',AUD:'A$',CAD:'C$',ZAR:'R',INR:'₹',KRW:'₩'};let SYM='$';
+const usd=v=>v>=1e6?SYM+(v/1e6).toFixed(2)+'M':v>=1e3?SYM+(v/1e3).toFixed(1).replace(/\.0$/,'')+'K':SYM+Math.round(v);
 const b36=t=>t[0]==='-'?-parseInt(t.slice(1),36):parseInt(t,36);
 const st={i:0,Y:20,N:10};
 const NMAX=50;
@@ -298,7 +327,7 @@ function chips(){$('idx').innerHTML=DATA.map((s,i)=>`<button class="chip" data-i
 function periodLabel(a){return a.short||st.Y===0?`since ${yr(a.d0)}`:`over the last ${st.Y} years`}
 
 function render(){
-  const a=analyse(st.i,st.Y),e=ends(a,st.N),N=e.N,nm=a.s.nm;
+  const a=analyse(st.i,st.Y),e=ends(a,st.N),N=e.N,nm=a.s.nm;SYM=SYMS[a.s.ccy]||'';
   $('nv').textContent=N;
   for(const b of $('idx').children)b.setAttribute('aria-pressed',+b.dataset.i===st.i);
   const lost=1-e.mb/e.bh;
@@ -306,8 +335,53 @@ function render(){
   $('headline').textContent=`Miss the ${N} best day${N>1?'s':''} of the ${nm} ${periodLabel(a)} and you give up ${Math.round(lost*100)}% of your ending wealth.`;
   const K=[['Stayed invested',e.bh,'hold',''],['Missed best '+N,e.mb,'best',pct(e.mb/e.bh-1)],['Avoided worst '+N,e.aw,'worst',pct(e.aw/e.bh-1)],['Missed both',e.bo,'both',pct(e.bo/e.bh-1)]];
   $('kpis').innerHTML=K.map(([t,v,c,dv])=>`<div class="kpi"><div class="t"><i class="sw" style="background:var(--${c})"></i>${t}</div><div class="v" style="color:var(--${c==='hold'?'ink':c})">${usd(v)}</div><div class="s">${pc(cagr(v,a.yrs))} a year${dv?' · '+dv+' vs invested':''}</div></div>`).join('');
-  drawMain(a,N);drawNeedle(a,N);lists(a,N);sens(a);markets();hist(a);recovery(a);dd(a);
+  story(a,N);drawMain(a,N);drawNeedle(a,N);lists(a,N);sens(a);markets();hist(a);recovery(a);dd(a);
 }
+
+// ---------- explainer ----------
+let sStep=1,lastStory=null,popT=[];const STEPS=5;
+function story(a,N){lastStory=[a,N];const e=ends(a,N),nm=a.s.nm,days=a.m,sh=N/days,lost=1-e.mb/e.bh;
+  const W=worstOf(a,N),B=bestOf(a,N);let near=0;for(const b of B)if(W.some(w=>Math.abs(w.d-b.d)<=14))near++;
+  const y0=yr(a.d0),T=[
+   `Each dot is one weekday of the <b>${esc(nm)}</b> from ${dl(a.d0)} to ${dl(a.s.dl)}: <b>${days.toLocaleString('en-US')}</b> trading days. Put in <b>${usd(100)}</b> and leave it: it grows to <b>${usd(e.bh)}</b>.`,
+   `Now pick out just the <b style="color:var(--worst)">${N} best days</b>. That is <b>${(sh*100).toFixed(2)}%</b> of the days, about one day in every ${Math.round(days/N).toLocaleString('en-US')}.`,
+   `Be out of the market on only those ${N} days and ${usd(100)} grows to <b style="color:var(--best)">${usd(e.mb)}</b> instead of ${usd(e.bh)}. <b>${(sh*100).toFixed(2)}%</b> of the days decided <b>${Math.round(lost*100)}%</b> of your ending wealth.`,
+   `Now the <b style="color:var(--best)">${N} worst days</b>. Look where they fall: ${near} of the best days came within two weeks of a worst one. They are the same panics, ${[...new Set(B.concat(W).map(x=>yr(x.d)))].sort().slice(0,4).join(', ')}.`,
+   `So nobody gets only the good days. Miss both and you end at <b style="color:var(--both)">${usd(e.bo)}</b>, close to simply staying in at ${usd(e.bh)}. The only reliable way to own the best days is to own every day.`];
+  $('sTxt').innerHTML=T[sStep-1];
+  $('sDots').innerHTML=Array.from({length:STEPS},(_,i)=>`<button data-s="${i+1}" aria-current="${i+1===sStep}" aria-label="Step ${i+1}">${i+1}</button>`).join('');
+  $('sPrev').disabled=sStep===1;$('sNext').textContent=sStep===STEPS?'Start again':'Next';
+  const mx=Math.max(e.bh,e.mb,e.aw,e.bo),rows=[['Stayed invested',e.bh,'hold',1],['Missed the best '+N,e.mb,'best',3],['Avoided the worst '+N,e.aw,'worst',5],['Missed both',e.bo,'both',5]];
+  $('sBars').innerHTML=rows.map(([t,v,c,s])=>`<div class="wb${sStep<s?' off':''}"><div class="l"><span>${t}</span><b style="color:var(--${c==='hold'?'ink':c})">${usd(v)}</b></div><div class="t"><div class="f" style="width:${sStep<s?0:(v/mx*100).toFixed(1)}%;background:var(--${c})"></div></div></div>`).join('');
+  $('sShare').className='share'+(sStep<3?' off':'');
+  $('sShare').innerHTML=`<div class="r"><span>Days removed</span><div class="t"><div class="f" style="width:${sStep<3?0:Math.max(sh*100,0.6)}%;background:var(--worst)"></div></div><b>${(sh*100).toFixed(2)}%</b></div><div class="r"><span>Wealth lost</span><div class="t"><div class="f" style="width:${sStep<3?0:lost*100}%;background:var(--best)"></div></div><b>${Math.round(lost*100)}%</b></div>`;
+  $('gLeg').innerHTML=`<span>Each row is one year of trading; dots mark the selected days</span>`+(sStep>=2?`<span><i class="sw" style="background:var(--worst)"></i>${N} best days</span>`:'')+(sStep>=4?`<span><i class="sw" style="background:var(--best)"></i>${N} worst days</span>`:'');
+  $('legNote').textContent=`Growth of ${usd(100)}, log scale, price index (no dividends)`;
+  drawGrid(true);}
+function drawGrid(anim){if(!lastStory)return;const [a,N]=lastStory,cv=$('cGrid'),W=cv.clientWidth;if(!W)return;
+  const y0=yr(a.d0),y1=yr(a.s.dl),rows=y1-y0+1,lab=W<500?26:36,cols=262;
+  const rowH=Math.max(5,Math.min(16,Math.floor(440/rows))),H=rows*rowH+8,dpr=devicePixelRatio||1;
+  cv.style.height=H+'px';cv.width=W*dpr;cv.height=H*dpr;const c=cv.getContext('2d');c.scale(dpr,dpr);
+  const cw=(W-lab-4)/cols;
+  const pos=d=>{const t=new Date(d*MS),y=t.getUTCFullYear(),j=Date.UTC(y,0,1)/MS;let wd=0;for(let k=j;k<d;k++){const w=(k+4)%7;if(w!==0&&w!==6)wd++}return [lab+wd*cw+cw/2,(y-y0)*rowH+rowH/2+2]};
+  c.fillStyle='#8b95a3';c.font=(rowH>=10?11:9)+'px Inter,sans-serif';c.textBaseline='middle';
+  const every=rowH>=11?1:rowH>=7?2:5;
+  for(let y=y0;y<=y1;y++){const yy=(y-y0)*rowH+rowH/2+2;if((y-y0)%every===0||y===y1)c.fillText(W<500?"'"+String(y).slice(2):y,0,yy);
+    const s=y===y0?pos(a.d0+1)[0]:lab,e=y===y1?pos(a.s.dl)[0]:lab+cols*cw;
+    c.fillStyle='#2a323e';const dh=Math.max(2,rowH-4);
+    if(cw>=2.4){for(let x=s;x<=e;x+=cw)c.fillRect(x-cw/2+0.4,yy-dh/2,Math.max(1,cw-0.8),dh)}else c.fillRect(s,yy-dh/2,e-s,dh);
+    c.fillStyle='#8b95a3'}
+  popT.forEach(clearTimeout);popT=[];
+  const r=Math.max(3,Math.min(6,rowH*0.42)),dot=(x,col)=>{const [px,py]=pos(x.d);c.fillStyle=col;c.beginPath();c.arc(px,py,r,0,7);c.fill();c.strokeStyle='#0a0c10';c.lineWidth=1.2;c.stroke()};
+  const red=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const B=sStep>=2?bestOf(a,N):[],Wd=sStep>=4?worstOf(a,N):[];
+  const seq=[...B.map(x=>[x,'#43d9a0']),...Wd.map(x=>[x,'#ff6b5b'])];
+  const fresh=anim&&!red?(sStep===2?B.length:sStep===4?Wd.length:0):0;
+  seq.forEach(([x,col],i)=>{const k=i-(seq.length-fresh);if(k<0)dot(x,col);else popT.push(setTimeout(()=>dot(x,col),120+k*Math.min(90,1500/Math.max(1,fresh))))});}
+new ResizeObserver(()=>drawGrid(false)).observe($('cGrid'));
+$('sNext').addEventListener('click',()=>{sStep=sStep===STEPS?1:sStep+1;lastStory&&story(...lastStory)});
+$('sPrev').addEventListener('click',()=>{if(sStep>1){sStep--;lastStory&&story(...lastStory)}});
+$('sDots').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;sStep=+b.dataset.s;lastStory&&story(...lastStory)});
 
 const sMain=$('sMain');let lastMain=null;
 function drawMain(a,N){lastMain=[a,N];const W=sMain.clientWidth,H=sMain.clientHeight;if(!W)return;
