@@ -1,11 +1,8 @@
 name: blackswan-data
 # Daily Yahoo index closes for the "Black Swan Risk On" page -> branch blackswan-data (data.txt)
+# Schedule paused: Yahoo refuses requests from GitHub's runners. Run manually or re-enable once a data source is agreed.
 on:
-  schedule:
-    - cron: '15 22 * * 1-5'   # 00:15 SAST Tue-Sat, after the US close
   workflow_dispatch:
-  push:
-    paths: ['blackswan/build_data.py', '.github/workflows/blackswan-data.yml']
 permissions:
   contents: write
 concurrency: blackswan-data
