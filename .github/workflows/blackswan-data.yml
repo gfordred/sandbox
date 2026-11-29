@@ -1,0 +1,35 @@
+name: blackswan-data
+# Daily Yahoo index closes for the "Black Swan Risk On" page -> branch blackswan-data (data.txt)
+on:
+  schedule:
+    - cron: '15 22 * * 1-5'   # 00:15 SAST Tue-Sat, after the US close
+  workflow_dispatch:
+  push:
+    paths: ['blackswan/build_data.py', '.github/workflows/blackswan-data.yml']
+permissions:
+  contents: write
+concurrency: blackswan-data
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install requests
+      - name: Build data
+        run: |
+          git fetch origin blackswan-data:blackswan-data || true
+          git show blackswan-data:data.txt > /tmp/data.txt 2>/dev/null || rm -f /tmp/data.txt
+          python blackswan/build_data.py /tmp/data.txt
+      - name: Commit to blackswan-data
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git show-ref --quiet refs/heads/blackswan-data; then git checkout blackswan-data; else git checkout --orphan blackswan-data && git rm -rfq .; fi
+          cp /tmp/data.txt data.txt
+          git add data.txt
+          git diff --cached --quiet && echo "no change" && exit 0
+          git commit -qm "data $(date -u +%F)"
+          git push origin blackswan-data
