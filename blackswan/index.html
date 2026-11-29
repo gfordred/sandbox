@@ -114,8 +114,8 @@ a{color:var(--both)}
     <p class="mute" id="pNeedle">Every trading day is one tick. Height is the day's move.</p>
     <div class="fig sm"><canvas id="cNeedle" aria-label="Daily returns strip"></canvas></div>
     <div class="g2" style="margin-top:22px">
-      <div><h3 style="margin:0 0 8px;color:var(--best);font-size:16px">Best days</h3><ul class="lst" id="lBest"></ul></div>
-      <div><h3 style="margin:0 0 8px;color:var(--worst);font-size:16px">Worst days</h3><ul class="lst" id="lWorst"></ul></div>
+      <div><h3 style="margin:0 0 8px;color:var(--worst);font-size:16px">Best days</h3><ul class="lst" id="lBest"></ul></div>
+      <div><h3 style="margin:0 0 8px;color:var(--best);font-size:16px">Worst days</h3><ul class="lst" id="lWorst"></ul></div>
     </div>
     <p class="note" id="pCluster" style="margin-top:20px"></p>
   </div>
@@ -336,16 +336,16 @@ function drawNeedle(a,N){lastNeedle=[a,N];const W=cv.clientWidth,H=cv.clientHeig
   c.fillStyle='#161b23';c.fillRect(8,mid-1,W-16,2);
   c.strokeStyle='rgba(233,236,239,.28)';c.lineWidth=1;c.beginPath();for(const e of a.ex){const x=X(e.d);c.moveTo(x,mid);c.lineTo(x,mid-e.r*sc)}c.stroke();
   const hl=(list,colr)=>{c.strokeStyle=colr;c.fillStyle=colr;c.lineWidth=2;for(const e of list){const x=X(e.d),y=mid-e.r*sc;c.beginPath();c.moveTo(x,mid);c.lineTo(x,y);c.stroke();c.beginPath();c.arc(x,y,2.6,0,7);c.fill()}};
-  hl(worstOf(a,N),'#43d9a0');hl(bestOf(a,N),'#ff6b5b');
+  hl(worstOf(a,N),'#ff6b5b');hl(bestOf(a,N),'#43d9a0');
   c.fillStyle='#8b95a3';c.font='12px Inter,sans-serif';c.fillText('±'+(mx*100).toFixed(0)+'% scale',10,14);
   c.fillText(yr(a.d0),10,H-4);c.textAlign='right';c.fillText(yr(a.s.dl),W-10,H-4);c.textAlign='left';
   $('hNeedle').textContent=`${a.m.toLocaleString('en-US')} trading days. ${N*2} of them in colour.`;
-  $('pNeedle').innerHTML=`The thin line is the whole ${esc(a.s.nm)} record ${esc(periodLabel(a))}; each grey needle is one of its largest daily moves (the other days are too small to show at this scale). The <span class="neg">coral</span> needles are the ${N} best days, the <span class="pos">mint</span> ones the ${N} worst. See how they bunch together.`;
+  $('pNeedle').innerHTML=`The thin line is the whole ${esc(a.s.nm)} record ${esc(periodLabel(a))}; each grey needle is one of its largest daily moves (the other days are too small to show at this scale). The <span class="pos">green</span> needles are the ${N} best days, the <span class="neg">red</span> ones the ${N} worst. See how they bunch together.`;
 }
 new ResizeObserver(()=>lastNeedle&&drawNeedle(...lastNeedle)).observe(cv);
 
 function lists(a,N){const k=Math.min(N,20);
-  const li=e=>`<li><span>${dl(e.d)}</span><b class="${e.r>0?'neg':'pos'}">${pct(e.r)}</b></li>`;
+  const li=e=>`<li><span>${dl(e.d)}</span><b class="${e.r>0?'pos':'neg'}">${pct(e.r)}</b></li>`;
   $('lBest').innerHTML=bestOf(a,k).reverse().map(li).join('');
   $('lWorst').innerHTML=worstOf(a,k).map(li).join('');
   const W=worstOf(a,N);let near=0;for(const b of bestOf(a,N))if(W.some(w=>Math.abs(w.d-b.d)<=14))near++;
